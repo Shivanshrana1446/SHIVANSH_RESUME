@@ -20,7 +20,7 @@ type Spark = {
 };
 
 const STAR_COUNT = 60;
-const DUST_COUNT = 22;
+const DUST_COUNT = 14;
 
 interface StarfieldProps {
   parallaxRef: React.MutableRefObject<{ x: number; y: number }>;
@@ -41,6 +41,7 @@ const Starfield: React.FC<StarfieldProps> = ({ parallaxRef }) => {
     let width = 0;
     let height = 0;
     let frameId = 0;
+    let isIntersecting = false;
     let sparks: Spark[] = [];
     let t = 0;
 
@@ -75,10 +76,6 @@ const Starfield: React.FC<StarfieldProps> = ({ parallaxRef }) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
-    const ro = new ResizeObserver(resize);
-    ro.observe(canvas);
-    resize();
-
     const maybeSpawnSpark = () => {
       if (sparks.length < 4 && Math.random() < 0.01) {
         sparks.push({
@@ -92,6 +89,7 @@ const Starfield: React.FC<StarfieldProps> = ({ parallaxRef }) => {
     };
 
     const draw = () => {
+      if (!isIntersecting) return;
       t += 1;
       ctx.clearRect(0, 0, width, height);
 
@@ -153,10 +151,29 @@ const Starfield: React.FC<StarfieldProps> = ({ parallaxRef }) => {
       }
     };
 
-    draw();
+    const ro = new ResizeObserver(() => {
+      resize();
+      if (reduceMotion && isIntersecting) draw();
+    });
+    ro.observe(canvas);
+    resize();
+
+    const io = new IntersectionObserver(([entry]) => {
+      isIntersecting = entry.isIntersecting;
+      if (!isIntersecting) {
+        cancelAnimationFrame(frameId);
+        frameId = 0;
+      } else if (reduceMotion) {
+        draw();
+      } else if (frameId === 0) {
+        frameId = requestAnimationFrame(draw);
+      }
+    });
+    io.observe(canvas);
 
     return () => {
       ro.disconnect();
+      io.disconnect();
       cancelAnimationFrame(frameId);
     };
   }, [parallaxRef]);

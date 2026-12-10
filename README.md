@@ -1,32 +1,33 @@
-# React + TypeScript + Vite
+# Shivansh Rana — Developer Portfolio
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A responsive React and TypeScript portfolio that pairs a premium dark visual
+system with an interactive, game-inspired career journey.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Create a production build with:
+
+```bash
+npm run build
+```
+
+## Portfolio sections
+
+- Professional introduction, contact links, and downloadable resume
+- Scroll-driven career map with five interactive milestones
+- Categorized technical skills
+- SnabbTech internship and Modern Riwaaz freelance experience
+- Featured projects, additional portfolio projects, and available live/source links
+- Education and personal interests
+
+The downloadable resume is [`public/shivansh-rana-resume.pdf`](public/shivansh-rana-resume.pdf).
+Its printable source page is [`public/shivansh-rana-resume.html`](public/shivansh-rana-resume.html).
+
+Mini Docs project screenshots are included from the project repository in
+[`src/assets/projects/`](src/assets/projects/). The runner illustration is
+resized with transparency preserved for a smaller production asset.

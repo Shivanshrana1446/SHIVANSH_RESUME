@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import anime from "../assets/anime.png";
+import runnerImage from '../assets/runner.png';
 import Starfield from './Starfield';
+
 gsap.registerPlugin(ScrollTrigger);
 
 type Stage = {
@@ -10,425 +11,384 @@ type Stage = {
   subtitle: string;
   summary: string;
   detail: string;
-  x: string;
-  y: string;
   skills: string[];
+  highlights: string[];
 };
 
 interface AnimationProps {
   setActiveStageIndex: (index: number) => void;
+  activeStageIndex: number;
   journeyStages: Stage[];
 }
 
-const PULSE_COUNT = 3;
+const STORY_TRIGGER_ID = 'career-journey-story';
+const MOBILE_QUERY = '(max-width: 899px)';
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+const orbitMarks = ['CU', 'MERN', 'MR', 'ST', 'NEXT'];
 
-const Animation: React.FC<AnimationProps> = ({ setActiveStageIndex, journeyStages }) => {
-  const journeyMapRef = useRef<HTMLElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const runnerRef = useRef<HTMLDivElement>(null);
-  const runnerBodyRef = useRef<HTMLDivElement>(null);
-  const runnerGlowRef = useRef<HTMLSpanElement>(null);
-  const fxLayerRef = useRef<HTMLDivElement>(null);
-  const stageNodesRef = useRef<HTMLButtonElement[]>([]);
-  const stageInnerRef = useRef<HTMLDivElement[]>([]);
-  const pulsesRef = useRef<HTMLSpanElement[]>([]);
-  const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
-
+const Animation: React.FC<AnimationProps> = ({
+  setActiveStageIndex,
+  activeStageIndex,
+  journeyStages,
+}) => {
+  const storyRef = useRef<HTMLElement>(null);
+  const pinRef = useRef<HTMLDivElement>(null);
+  const visualRef = useRef<HTMLDivElement>(null);
+  const coreRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<Array<HTMLElement | null>>([]);
+  const orbitRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const parallaxRef = useRef({ x: 0, y: 0 });
-  const reduceMotionRef = useRef(false);
-  const tiltSettersRef = useRef(
-    new Map<number, { tiltX: (v: number) => void; tiltY: (v: number) => void; lift: (v: number) => void; scale: (v: number) => void }>()
+  const activeStageRef = useRef(activeStageIndex);
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
+    () => window.matchMedia(REDUCED_MOTION_QUERY).matches
   );
+  const canAnimate = !isMobile && !prefersReducedMotion;
 
-  // Responsive check
-  const checkMobile = useCallback(() => {
-    setIsMobile(window.innerWidth <= 768);
+  useEffect(() => {
+    const mobileQuery = window.matchMedia(MOBILE_QUERY);
+    const reducedMotionQuery = window.matchMedia(REDUCED_MOTION_QUERY);
+    const updatePreferences = () => {
+      setIsMobile(mobileQuery.matches);
+      setPrefersReducedMotion(reducedMotionQuery.matches);
+    };
+
+    mobileQuery.addEventListener('change', updatePreferences);
+    reducedMotionQuery.addEventListener('change', updatePreferences);
+
+    return () => {
+      mobileQuery.removeEventListener('change', updatePreferences);
+      reducedMotionQuery.removeEventListener('change', updatePreferences);
+    };
   }, []);
 
   useEffect(() => {
-    reduceMotionRef.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, [checkMobile]);
+    const story = storyRef.current;
+    const pin = pinRef.current;
+    if (!story || !pin || !canAnimate) return;
 
-  // Compute mobile positions: vertical track, nodes alternate left/right
-  const getMobileX = (index: number): string => {
-    return index % 2 === 0 ? '30%' : '70%';
-  };
+    const media = gsap.matchMedia();
+    media.add('(min-width: 900px) and (prefers-reduced-motion: no-preference)', () => {
+      const cards = cardRefs.current
+        .slice(0, journeyStages.length)
+        .filter((card): card is HTMLElement => card !== null);
+      const orbitNodes = orbitRefs.current
+        .slice(0, journeyStages.length)
+        .filter((node): node is HTMLSpanElement => node !== null);
+      const cardContent = cards.map((card) =>
+        Array.from(card.querySelectorAll<HTMLElement>(
+          '.journey-story__card-kicker, h3, .journey-story__summary, .journey-story__detail, .journey-story__meta'
+        ))
+      );
+      const lights = Array.from(story.querySelectorAll<HTMLElement>('.journey-story__light'));
+      const core = coreRef.current;
+      const visual = visualRef.current;
+      const progressWash = story.querySelector<HTMLElement>('.journey-story__progress-wash');
 
-  const getMobileY = (index: number): string => {
-    const total = journeyStages.length;
-    const step = 80 / (total - 1 || 1);
-    return `${10 + step * index}%`;
-  };
+      if (!core || !visual || cards.length !== journeyStages.length) return;
 
-  // Spawn a short-lived particle burst at a point relative to the journey map
-  const spawnParticles = useCallback(
-    (cx: number, cy: number, count: number, variant: 'spark' | 'dust') => {
-      const layer = fxLayerRef.current;
-      if (!layer || reduceMotionRef.current) return;
+      gsap.set(cards, { autoAlpha: 0, x: 28, y: 14, scale: 0.98 });
+      gsap.set(cards[0], { autoAlpha: 1, x: 0, y: 0, scale: 1 });
+      cardContent.forEach((items, index) => {
+        gsap.set(items, { autoAlpha: index === 0 ? 1 : 0, y: index === 0 ? 0 : 10 });
+      });
+      gsap.set(lights, { autoAlpha: 0.16, scale: 0.88 });
+      if (lights[0]) gsap.set(lights[0], { autoAlpha: 0.5, scale: 1 });
 
-      for (let i = 0; i < count; i += 1) {
-        const el = document.createElement('span');
-        el.className = variant === 'spark' ? 'fx-particle fx-particle--spark' : 'fx-particle fx-particle--dust';
-        el.style.left = `${cx}px`;
-        el.style.top = `${cy}px`;
-        layer.appendChild(el);
-
-        const angle = variant === 'spark'
-          ? Math.random() * Math.PI * 2
-          : Math.PI / 2 + (Math.random() - 0.5) * 2.2;
-        const distance = variant === 'spark' ? 26 + Math.random() * 46 : 14 + Math.random() * 22;
-        const dx = Math.cos(angle) * distance;
-        const dy = Math.sin(angle) * distance * (variant === 'dust' ? 0.6 : 1);
-
-        gsap.fromTo(
-          el,
-          { x: 0, y: 0, opacity: 1, scale: variant === 'spark' ? 0.4 : 0.7 },
-          {
-            x: dx,
-            y: dy,
-            opacity: 0,
-            scale: variant === 'spark' ? 1.1 : 0.3,
-            duration: 0.5 + Math.random() * 0.4,
-            ease: 'power2.out',
-            onComplete: () => el.remove(),
-          }
+      const entrance = gsap.timeline();
+      entrance
+        .fromTo(
+          visual,
+          { autoAlpha: 0, y: 18 },
+          { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power3.out' }
+        )
+        .fromTo(
+          orbitNodes,
+          { autoAlpha: 0, scale: 0.72 },
+          { autoAlpha: 1, scale: 1, duration: 0.45, stagger: 0.07, ease: 'power2.out' },
+          0.16
+        )
+        .fromTo(
+          cardContent[0],
+          { autoAlpha: 0, y: 10 },
+          { autoAlpha: 1, y: 0, duration: 0.36, stagger: 0.07, ease: 'power2.out' },
+          0.1
         );
-      }
-    },
-    []
-  );
 
-  const spawnRipple = useCallback((cx: number, cy: number) => {
-    const layer = fxLayerRef.current;
-    if (!layer || reduceMotionRef.current) return;
-    const ring = document.createElement('span');
-    ring.className = 'fx-ripple';
-    ring.style.left = `${cx}px`;
-    ring.style.top = `${cy}px`;
-    layer.appendChild(ring);
-    gsap.fromTo(
-      ring,
-      { scale: 0.3, opacity: 0.9 },
-      {
-        scale: 2.4,
-        opacity: 0,
-        duration: 0.8,
-        ease: 'power2.out',
-        onComplete: () => ring.remove(),
-      }
-    );
-  }, []);
-
-  // Fire all "arrival" effects for a milestone: glow states, ripple/burst, runner landing, camera punch
-  const arriveAtStage = useCallback(
-    (index: number) => {
-      const map = journeyMapRef.current;
-      const nodes = stageNodesRef.current;
-      const runner = runnerRef.current;
-      const body = runnerBodyRef.current;
-      if (!map) return;
-
-      nodes.forEach((node, i) => {
-        if (!node) return;
-        node.classList.toggle('stage-node--visited', i <= index);
-        node.classList.toggle('stage-node--active', i === index);
+      const storyTimeline = gsap.timeline({
+        scrollTrigger: {
+          id: STORY_TRIGGER_ID,
+          trigger: story,
+          start: () => {
+            const headerHeight = document.querySelector('.site-header')?.getBoundingClientRect().height ?? 0;
+            return `top top+=${Math.round(headerHeight)}`;
+          },
+          end: () => `+=${window.innerHeight * (journeyStages.length - 1)}`,
+          pin,
+          pinSpacing: true,
+          scrub: 1.15,
+          anticipatePin: 1,
+          invalidateOnRefresh: true,
+          onUpdate: (self) => {
+            const nextIndex = Math.min(
+              journeyStages.length - 1,
+              Math.round(self.progress * (journeyStages.length - 1))
+            );
+            if (nextIndex !== activeStageRef.current) {
+              activeStageRef.current = nextIndex;
+              setActiveStageIndex(nextIndex);
+            }
+          },
+        },
       });
 
-      const mapRect = map.getBoundingClientRect();
-      const activeNode = nodes[index];
-      if (activeNode) {
-        const r = activeNode.getBoundingClientRect();
-        spawnRipple(r.left + r.width / 2 - mapRect.left, r.top + r.height / 2 - mapRect.top);
-        spawnParticles(r.left + r.width / 2 - mapRect.left, r.top + r.height / 2 - mapRect.top, 10, 'spark');
-      }
-
-      if (runner) {
-        const rr = runner.getBoundingClientRect();
-        spawnParticles(rr.left + rr.width / 2 - mapRect.left, rr.bottom - mapRect.top - 4, 6, 'dust');
-      }
-
-      if (body && !reduceMotionRef.current) {
-        gsap
-          .timeline()
-          .to(body, { scaleX: 1.16, scaleY: 0.82, duration: 0.1, ease: 'power2.out' })
-          .to(body, { scaleX: 0.94, scaleY: 1.06, duration: 0.14, ease: 'power2.out' })
-          .to(body, { scaleX: 1, scaleY: 1, duration: 0.25, ease: 'elastic.out(1, 0.5)' });
-      }
-
-      if (runnerGlowRef.current && !reduceMotionRef.current) {
-        gsap.fromTo(
-          runnerGlowRef.current,
-          { opacity: 0.55, scale: 1 },
-          { opacity: 1, scale: 1.35, duration: 0.22, yoyo: true, repeat: 1, ease: 'power2.out' }
+      if (progressWash) {
+        storyTimeline.to(
+          progressWash,
+          { opacity: 0.42, duration: journeyStages.length - 1, ease: 'none' },
+          0
         );
       }
 
-      if (stageRef.current && !reduceMotionRef.current) {
-        gsap.fromTo(
-          stageRef.current,
-          { scale: 1, y: 0 },
-          { scale: 1.012, y: -2, duration: 0.16, yoyo: true, repeat: 1, ease: 'power2.out' }
-        );
-      }
-    },
-    [spawnParticles, spawnRipple]
-  );
+      const coreScales = [1.06, 0.96, 1.08, 0.95];
+      const coreRotations = [-5, 4, -3, 5];
 
-  useEffect(() => {
-    const journeyMap = journeyMapRef.current;
-    const runner = runnerRef.current;
-    const stageNodes = stageNodesRef.current;
-
-    if (!journeyMap || !runner || stageNodes.length === 0) return;
-
-    ScrollTrigger.getAll().forEach(st => {
-      if (st.vars.trigger === journeyMap) st.kill();
-    });
-
-    const tl = gsap.timeline({
-      scrollTrigger: {
-        trigger: journeyMap,
-        start: 'top center',
-        end: 'bottom center',
-        scrub: 1,
-        onUpdate: (self) => {
-          const progress = self.progress;
-          const stageIndex = Math.min(
-            journeyStages.length - 1,
-            Math.floor(progress * journeyStages.length)
+      for (let index = 1; index < journeyStages.length; index += 1) {
+        const segment = index - 1;
+        storyTimeline
+          .to(
+            cards[index - 1],
+            { autoAlpha: 0, x: -24, y: -8, scale: 0.98, duration: 0.34, ease: 'power1.in' },
+            segment
+          )
+          .fromTo(
+            cards[index],
+            { autoAlpha: 0, x: 28, y: 16, scale: 0.97 },
+            { autoAlpha: 1, x: 0, y: 0, scale: 1, duration: 0.48, ease: 'power2.out' },
+            segment + 0.12
+          )
+          .fromTo(
+            cardContent[index],
+            { autoAlpha: 0, y: 10 },
+            { autoAlpha: 1, y: 0, duration: 0.34, stagger: 0.06, ease: 'power2.out' },
+            segment + 0.2
+          )
+          .to(
+            core,
+            {
+              scale: coreScales[segment % coreScales.length],
+              rotation: coreRotations[segment % coreRotations.length],
+              duration: 1,
+              ease: 'sine.inOut',
+            },
+            segment
           );
-          setActiveStageIndex(stageIndex);
-        },
-      },
-    });
 
-    journeyStages.forEach((stage, index) => {
-      const targetX = isMobile ? getMobileX(index) : stage.x;
-      const targetY = isMobile ? getMobileY(index) : stage.y;
+        orbitNodes.forEach((node, nodeIndex) => {
+          const angle = (nodeIndex / orbitNodes.length) * Math.PI * 2 + index * 0.52;
+          const radius = 15 + ((nodeIndex + index) % 2) * 13;
+          storyTimeline.to(
+            node,
+            {
+              x: Math.cos(angle) * radius,
+              y: Math.sin(angle) * radius,
+              rotation: (nodeIndex % 2 === 0 ? 1 : -1) * index * 2,
+              scale: nodeIndex === index ? 1.1 : 0.94,
+              duration: 1,
+              ease: 'sine.inOut',
+            },
+            segment
+          );
+        });
 
-      tl.to(
-        runner,
-        {
-          '--x': targetX,
-          '--y': targetY,
-          duration: 1,
-          ease: 'power1.inOut',
-          onStart: () => runner.classList.add('is-moving'),
-          onComplete: () => {
-            runner.classList.remove('is-moving');
-            arriveAtStage(index);
-          },
-          onReverseComplete: () => {
-            runner.classList.remove('is-moving');
-            arriveAtStage(index);
-          },
-        },
-        index
-      );
-      tl.to(
-        stageNodes[index],
-        {
-          opacity: 1,
-          scale: 1,
-          rotation: 0,
-          duration: 0.5,
-        },
-        index
-      );
-      if (index > 0) {
-        tl.to(
-          stageNodes[index - 1],
-          {
-            opacity: 0.5,
-            scale: 0.8,
-            duration: 0.5,
-          },
-          index
-        );
+        lights.forEach((light, lightIndex) => {
+          const isCurrentLight = lightIndex === index % lights.length;
+          storyTimeline.to(
+            light,
+            {
+              autoAlpha: isCurrentLight ? 0.58 : 0.14,
+              scale: isCurrentLight ? 1.12 : 0.88,
+              duration: 0.85,
+              ease: 'sine.inOut',
+            },
+            segment
+          );
+        });
       }
+
+      return () => {
+        entrance.kill();
+        storyTimeline.scrollTrigger?.kill();
+        storyTimeline.kill();
+      };
     });
 
     return () => {
-      ScrollTrigger.getAll().forEach(st => {
-        if (st.vars.trigger === journeyMap) st.kill();
-      });
+      media.revert();
+      ScrollTrigger.getById(STORY_TRIGGER_ID)?.kill();
     };
-  }, [setActiveStageIndex, journeyStages, isMobile, arriveAtStage]);
+  }, [canAnimate, journeyStages.length, setActiveStageIndex]);
 
-  // Ambient traveling energy pulses along the track (independent of scroll)
-  useEffect(() => {
-    if (reduceMotionRef.current) return;
-    const tweens = pulsesRef.current.map((pulse, i) => {
-      if (!pulse) return null;
-      gsap.set(pulse, { '--p': 0 });
-      return gsap.to(pulse, {
-        '--p': 100,
-        duration: 2.6 + i * 0.5,
-        repeat: -1,
-        ease: 'none',
-        delay: i * 0.8,
+  const scrollToStage = (index: number) => {
+    const trigger = ScrollTrigger.getById(STORY_TRIGGER_ID);
+    if (trigger) {
+      const progress = index / (journeyStages.length - 1);
+      window.scrollTo({
+        top: trigger.start + (trigger.end - trigger.start) * progress,
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
       });
-    });
-    return () => tweens.forEach((t) => t?.kill());
-  }, []);
-
-  // Global cursor parallax for background layers
-  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
-    if (reduceMotionRef.current || !journeyMapRef.current) return;
-    const rect = journeyMapRef.current.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-    parallaxRef.current.x = nx;
-    parallaxRef.current.y = ny;
-    gsap.to(journeyMapRef.current, { '--mx': nx, '--my': ny, duration: 0.6, ease: 'power3.out', overwrite: 'auto' });
-  }, []);
-
-  const handlePointerLeave = useCallback(() => {
-    parallaxRef.current.x = 0;
-    parallaxRef.current.y = 0;
-    if (!journeyMapRef.current) return;
-    gsap.to(journeyMapRef.current, { '--mx': 0, '--my': 0, duration: 0.8, ease: 'power3.out', overwrite: 'auto' });
-  }, []);
-
-  const getTiltSetters = (index: number, el: HTMLElement) => {
-    let setters = tiltSettersRef.current.get(index);
-    if (!setters) {
-      setters = {
-        tiltX: gsap.quickTo(el, '--tilt-x', { duration: 0.4, ease: 'power3' }),
-        tiltY: gsap.quickTo(el, '--tilt-y', { duration: 0.4, ease: 'power3' }),
-        lift: gsap.quickTo(el, '--hover-lift', { duration: 0.35, ease: 'power3' }),
-        scale: gsap.quickTo(el, '--hover-scale', { duration: 0.35, ease: 'power3' }),
-      };
-      tiltSettersRef.current.set(index, setters);
+      return;
     }
-    return setters;
+
+    cardRefs.current[index]?.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'center',
+    });
   };
 
-  const handleCardPointerMove = (index: number) => (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (reduceMotionRef.current) return;
-    const inner = stageInnerRef.current[index];
-    if (!inner) return;
-    const rect = inner.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-    const { tiltX, tiltY } = getTiltSetters(index, inner);
-    tiltX(nx * 9);
-    tiltY(-ny * 9);
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!canAnimate || event.pointerType === 'touch' || !storyRef.current) return;
+    const bounds = storyRef.current.getBoundingClientRect();
+    const x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+    const y = ((event.clientY - bounds.top) / bounds.height) * 2 - 1;
+    parallaxRef.current = { x, y };
+    gsap.to(storyRef.current, {
+      '--mx': x,
+      '--my': y,
+      duration: 0.45,
+      ease: 'power2.out',
+      overwrite: 'auto',
+    });
   };
 
-  const handleCardPointerEnter = (index: number) => () => {
-    if (reduceMotionRef.current) return;
-    const inner = stageInnerRef.current[index];
-    if (!inner) return;
-    const { lift, scale } = getTiltSetters(index, inner);
-    lift(-6);
-    scale(1.04);
-  };
-
-  const handleCardPointerLeave = (index: number) => () => {
-    const inner = stageInnerRef.current[index];
-    if (!inner) return;
-    const { tiltX, tiltY, lift, scale } = getTiltSetters(index, inner);
-    tiltX(0);
-    tiltY(0);
-    lift(0);
-    scale(1);
+  const handlePointerLeave = () => {
+    if (!canAnimate || !storyRef.current) return;
+    parallaxRef.current = { x: 0, y: 0 };
+    gsap.to(storyRef.current, {
+      '--mx': 0,
+      '--my': 0,
+      duration: 0.7,
+      ease: 'power2.out',
+      overwrite: 'auto',
+    });
   };
 
   return (
-    <>
-      <section
-        className="journey-map"
-        id="journey"
-        ref={journeyMapRef}
-        onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
-      >
-        <Starfield parallaxRef={parallaxRef} />
-        <div className="journey-map__sky" />
-        <div className="journey-map__fog journey-map__fog--a" />
-        <div className="journey-map__fog journey-map__fog--b" />
-        <div className="journey-map__rays" />
-        <div className="journey-map__mist journey-map__mist--left" />
-        <div className="journey-map__mist journey-map__mist--right" />
+    <section
+      className="journey-story"
+      id="journey-map"
+      ref={storyRef}
+      aria-label="Career journey story"
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+    >
+      {canAnimate && <Starfield parallaxRef={parallaxRef} />}
+      <div className="journey-map__sky" aria-hidden="true" />
+      {canAnimate && (
+        <>
+          <div className="journey-map__fog journey-map__fog--a" aria-hidden="true" />
+          <div className="journey-map__fog journey-map__fog--b" aria-hidden="true" />
+          <div className="journey-map__rays" aria-hidden="true" />
+        </>
+      )}
+      <div className="journey-story__light journey-story__light--blue" aria-hidden="true" />
+      <div className="journey-story__light journey-story__light--mint" aria-hidden="true" />
+      <div className="journey-story__light journey-story__light--cyan" aria-hidden="true" />
+      <div className="journey-story__progress-wash" aria-hidden="true" />
 
-        <div className="journey-map__stage" ref={stageRef}>
-          <div className="journey-map__track">
-            <span className="journey-map__track-flow" aria-hidden="true" />
-            {Array.from({ length: PULSE_COUNT }).map((_, i) => (
-              <span
-                key={i}
-                className="energy-pulse"
-                ref={(el) => {
-                  pulsesRef.current[i] = el!;
+      <div className="journey-story__pin" ref={pinRef}>
+        <div className="journey-story__content">
+          <div className="journey-story__eyebrow">
+            <p className="eyebrow">Career timeline · 01—05</p>
+            {canAnimate && <span>SCROLL TO MOVE · SCROLL BACK TO REWIND</span>}
+          </div>
+
+          <div className="journey-story__cards" aria-live="polite">
+            {journeyStages.map((stage, index) => (
+              <article
+                className={`journey-story__card${canAnimate && activeStageIndex === index ? ' is-active' : ''}`}
+                id={`journey-stage-${index}`}
+                key={stage.title}
+                ref={(element) => {
+                  cardRefs.current[index] = element;
                 }}
-                aria-hidden="true"
-              />
+                aria-hidden={canAnimate ? activeStageIndex !== index : undefined}
+              >
+                <p className="eyebrow journey-story__card-kicker">
+                  MILESTONE {String(index + 1).padStart(2, '0')} <span>·</span> {stage.subtitle}
+                </p>
+                <h3>{stage.title}</h3>
+                <p className="journey-story__summary">{stage.summary}</p>
+                <p className="journey-story__detail">{stage.detail}</p>
+                <div className="journey-story__meta">
+                  <div>
+                    <span>Highlights</span>
+                    <ul>
+                      {stage.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}
+                    </ul>
+                  </div>
+                  <div>
+                    <span>{index === journeyStages.length - 1 ? 'Forward focus' : 'Technologies & focus'}</span>
+                    <ul>
+                      {stage.skills.map((skill) => <li key={skill}>{skill}</li>)}
+                    </ul>
+                  </div>
+                </div>
+              </article>
             ))}
           </div>
-          <div className="journey-map__glow journey-map__glow--start" />
-          <div className="journey-map__glow journey-map__glow--end" />
 
-          <div className="journey-map__fx" ref={fxLayerRef} aria-hidden="true" />
-
-          <div
-            className="runner"
-            ref={runnerRef}
-            style={{
-              ['--x' as string]: isMobile ? getMobileX(0) : journeyStages[0].x,
-              ['--y' as string]: isMobile ? getMobileY(0) : journeyStages[0].y,
-            }}
-          >
-            <span className="runner__glow" ref={runnerGlowRef} aria-hidden="true" />
-            <div className="runner__body" ref={runnerBodyRef}>
-              <img src={anime} alt="Runner" />
-              <span className="runner__trail" aria-hidden="true" />
-            </div>
-            <span className="runner__shadow" />
-          </div>
-
-          {journeyStages.map((stage, index) => (
-            <button
-              key={stage.title}
-              type="button"
-              ref={(el) => {
-                stageNodesRef.current[index] = el!;
-              }}
-              className="stage-node"
-              style={{
-                ['--x' as string]: isMobile ? getMobileX(index) : stage.x,
-                ['--y' as string]: isMobile ? getMobileY(index) : stage.y,
-                opacity: 0,
-                transform: 'scale(0.5) rotate(-6deg)',
-              }}
-              aria-label={`Focus ${stage.title}`}
-              onPointerMove={handleCardPointerMove(index)}
-              onPointerEnter={handleCardPointerEnter(index)}
-              onPointerLeave={handleCardPointerLeave(index)}
-            >
-              <span className="stage-node__glow-border" aria-hidden="true" />
-              <span className="stage-node__ring" aria-hidden="true" />
-              <div
-                className="stage-node__inner"
-                ref={(el) => {
-                  stageInnerRef.current[index] = el!;
-                }}
-                style={{ ['--float-delay' as string]: `${index * 0.3}s` }}
-              >
-                <span className="stage-node__sheen" aria-hidden="true" style={{ ['--sheen-delay' as string]: `${index * 0.6}s` }} />
-                <span className="stage-node__level">{index + 1}</span>
-                <span className="stage-node__tag">{stage.subtitle}</span>
-                <span className="stage-node__title">{stage.title}</span>
-                <span className="stage-node__summary">{stage.summary}</span>
-                <span className="stage-node__detail">{stage.detail}</span>
-              </div>
-            </button>
-          ))}
+          {canAnimate && (
+            <nav className="journey-story__steps" aria-label="Career milestones">
+              {journeyStages.map((stage, index) => (
+                <button
+                  type="button"
+                  className={`journey-story__step${index <= activeStageIndex ? ' is-reached' : ''}`}
+                  key={stage.title}
+                  aria-label={`Go to milestone ${index + 1}: ${stage.title}`}
+                  aria-controls={`journey-stage-${index}`}
+                  aria-current={activeStageIndex === index ? 'step' : undefined}
+                  onClick={() => scrollToStage(index)}
+                >
+                  <span className="journey-story__step-number">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="journey-story__step-line" aria-hidden="true" />
+                  <span className="journey-story__step-label">{stage.title}</span>
+                </button>
+              ))}
+            </nav>
+          )}
+          {!canAnimate && (
+            <p className="journey-story__static-note">
+              Five milestones, from university foundations to future growth.
+            </p>
+          )}
         </div>
-      </section>
-    </>
+
+        <div className="journey-story__visual" ref={visualRef} aria-hidden="true">
+          <span className="journey-story__orbit journey-story__orbit--outer" />
+          <span className="journey-story__orbit journey-story__orbit--inner" />
+          <span className="journey-story__orbit journey-story__orbit--tilted" />
+          <div className="journey-story__core" ref={coreRef}>
+            <span className="journey-story__core-glow" />
+            <img src={runnerImage} alt="" />
+            <span className="journey-story__core-label">CAREER<br />JOURNEY</span>
+          </div>
+          {journeyStages.map((stage, index) => (
+            <span
+              className={`journey-story__orbit-node journey-story__orbit-node--${index + 1}${canAnimate && activeStageIndex === index ? ' is-active' : ''}`}
+              key={stage.title}
+              ref={(element) => {
+                orbitRefs.current[index] = element;
+              }}
+            >
+              <span>{String(index + 1).padStart(2, '0')}</span>
+              <strong>{orbitMarks[index] ?? stage.title.slice(0, 2).toUpperCase()}</strong>
+            </span>
+          ))}
+          <span className="journey-story__visual-caption">SHIVANSH RANA <i /> FULL STACK DEVELOPER</span>
+        </div>
+      </div>
+    </section>
   );
 };
 
