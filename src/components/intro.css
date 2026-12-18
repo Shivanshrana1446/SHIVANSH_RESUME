@@ -1,0 +1,9 @@
+html:has(.film[open]){overflow:hidden}
+dialog.film{position:fixed;inset:0;margin:0;padding:0;border:none;width:100%;height:100%;max-width:none;max-height:none;background:#010308;color:white;overflow:hidden}
+.film::backdrop{background:transparent}
+.film canvas{display:block;width:100%;height:100%;opacity:0}
+.film-actions button{border-color:#a56034;background:#150e09d9;color:#ffe1bb}
+.film .film-actions button:hover{background:#45210e;border-color:#ffab59}
+.film-actions{position:absolute;right:5%;bottom:max(5%,env(safe-area-inset-bottom));display:flex;gap:10px}
+.film-actions button,.film-repeat{cursor:pointer;background:#06121eee;border:1px solid #5582a4;border-radius:30px;color:#e3f5ff;font:500 14px system-ui;padding:12px 18px}
+.film-actions button:hover,.film-repeat:hover{border-color:#9fe3ff;background:#123356}

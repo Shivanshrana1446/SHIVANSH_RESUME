@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import './App.css';
 import Modal from './components/Modal';
 import Footer from './components/Footer';
+import Intro from './components/Intro'
 import Animation from './components/Animation';
 import WhatsAppButton from './components/WhatsAppButton';
 import profileImage from './assets/shivansh-rana.jpeg';
@@ -398,6 +399,7 @@ function App() {
               <a className="button button--quiet" href="#projects">
                 View projects <span aria-hidden="true">↘</span>
               </a>
+              <Intro />
             </div>
             <div className="hero-socials" aria-label="Social profiles">
               <a href="https://www.linkedin.com/in/shivansh-rana-81051b249" target="_blank" rel="noopener noreferrer">
